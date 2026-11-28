@@ -195,6 +195,26 @@ class MainActivity : Activity() {
             apply(mapOf("tailSeconds" to tails[i].toString()))
         })
 
+        val nightModes = listOf("auto", "day", "night")
+        col.addView(label("Нощен режим"))
+        col.addView(spinner(listOf("Автоматично (по залез и изгрев)", "Винаги дневен", "Винаги нощен"), nightModes.indexOf(settings.nightMode).coerceAtLeast(0)) { i ->
+            apply(mapOf("nightMode" to nightModes[i]))
+        })
+        col.addView(Switch(this).apply {
+            text = "Нощем черно-бяло (по-малко шум)"
+            setTextColor(Color.rgb(229, 231, 235))
+            isChecked = settings.nightMono
+            setPadding(0, dp(10), 0, dp(10))
+            setOnCheckedChangeListener { _, c -> apply(mapOf("nightMono" to if (c) "1" else "0")) }
+        })
+        col.addView(Switch(this).apply {
+            text = "Нощем свети фенерчето"
+            setTextColor(Color.rgb(229, 231, 235))
+            isChecked = settings.nightTorch
+            setPadding(0, dp(10), 0, dp(10))
+            setOnCheckedChangeListener { _, c -> apply(mapOf("nightTorch" to if (c) "1" else "0")) }
+        })
+
         col.addView(Switch(this).apply {
             text = "Full HD (1920x1080, повече място)"
             setTextColor(Color.rgb(229, 231, 235))
@@ -239,6 +259,9 @@ class MainActivity : Activity() {
             m["keepDays"]?.toIntOrNull()?.let { settings.keepDays = it }
             m["tailSeconds"]?.toIntOrNull()?.let { settings.tailSeconds = it }
             m["fullHd"]?.let { settings.fullHd = it == "1" }
+            m["nightMode"]?.let { settings.nightMode = it }
+            m["nightMono"]?.let { settings.nightMono = it == "1" }
+            m["nightTorch"]?.let { settings.nightTorch = it == "1" }
         }
     }
 
@@ -292,7 +315,7 @@ class MainActivity : Activity() {
                 rec -> "● ЗАПИСВА"
                 j.getBoolean("motion") -> "Движение"
                 else -> "Наблюдава"
-            }
+            } + if (j.getBoolean("night")) " 🌙" else ""
             statusView.text = "$state · записи: ${j.getInt("clips")} (${Formatter.formatShortFileSize(this, j.getLong("usedBytes"))})" +
                 " · свободно: ${Formatter.formatShortFileSize(this, j.getLong("freeBytes"))}" +
                 " · батерия ${j.getInt("battery")}%" + if (j.getBoolean("charging")) " ⚡" else ""

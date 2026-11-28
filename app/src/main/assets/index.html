@@ -99,6 +99,22 @@
         <select id="tail"><option>5</option><option>10</option><option>20</option><option>30</option><option>60</option></select>
         <span class="hint">секунди. Всеки запис започва 3 секунди преди движението.</span>
       </label>
+      <label>Нощен режим
+        <select id="nightMode"><option value="auto">Автоматично (по залез и изгрев)</option><option value="day">Винаги дневен</option><option value="night">Винаги нощен</option></select>
+        <span class="hint" id="sunInfo"></span>
+      </label>
+      <label style="flex-direction:row; align-items:center; gap:10px;">
+        <input type="checkbox" id="nightMono"> Нощем черно-бяло (по-малко шум)
+      </label>
+      <label style="flex-direction:row; align-items:center; gap:10px;">
+        <input type="checkbox" id="nightTorch"> Нощем свети фенерчето на телефона
+      </label>
+      <label>Място (за часа на залеза), ширина и дължина
+        <span class="row"><input id="lat" size="8" style="font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px">
+        <input id="lon" size="8" style="font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px">
+        <button class="btn" id="saveLoc">Запази</button></span>
+        <span class="hint">По подразбиране София (42.70, 23.32). За друг град: десен бутон върху мястото в Google Maps показва числата.</span>
+      </label>
       <label style="flex-direction:row; align-items:center; gap:10px;">
         <input type="checkbox" id="fullHd"> Full HD (1920x1080, двойно повече място)
       </label>
@@ -181,6 +197,7 @@ async function loadStatus() {
     if (!status.camera) { st.textContent = "Камерата се включва"; st.className = "pill off"; }
     else if (status.recording) { st.textContent = "● ЗАПИСВА"; st.className = "pill rec"; }
     else { st.textContent = status.motion ? "Движение" : "Наблюдава"; st.className = "pill"; }
+    if (status.night) st.textContent += " 🌙";
     $("info").textContent = `🔋 ${status.battery}%${status.charging ? " ⚡" : ""} · ${status.temperature}°C · свободно ${fmtBytes(status.freeBytes)}`;
     $("meter").style.width = Math.min(100, status.motionLevel * 1000) + "%";
     if (rotation !== status.rotation) { rotation = status.rotation; fitLive(); }
@@ -262,6 +279,9 @@ function fillSettings() {
   $("sens").value = status.sensitivity; $("sensVal").textContent = status.sensitivity;
   $("rot").value = status.rotation; $("keep").value = status.keepDays; $("tail").value = status.tailSeconds;
   $("fullHd").checked = status.fullHd;
+  $("nightMode").value = status.nightMode; $("nightMono").checked = status.nightMono; $("nightTorch").checked = status.nightTorch;
+  $("lat").value = status.latitude.toFixed(2); $("lon").value = status.longitude.toFixed(2);
+  $("sunInfo").textContent = status.sunrise ? `Днес: изгрев ${fmtTime(status.sunrise).slice(0,5)}, залез ${fmtTime(status.sunset).slice(0,5)}. Нощният режим е от 15 мин след залез до 15 мин преди изгрев.` + (status.night ? " Сега е нощен." : " Сега е дневен.") : "";
   $("about").textContent = `${status.name} · MotionCam ${status.version} · видео ${status.video || "-"} · ${status.clips} записа (${fmtBytes(status.usedBytes)})`;
 }
 async function save(k, v) { await fetch(`/api/settings?${k}=${encodeURIComponent(v)}`, {method:"POST"}); loadStatus(); }
@@ -271,6 +291,13 @@ $("rot").onchange = e => save("rotation", e.target.value);
 $("keep").onchange = e => save("keepDays", e.target.value);
 $("tail").onchange = e => save("tailSeconds", e.target.value);
 $("fullHd").onchange = e => save("fullHd", e.target.checked ? 1 : 0);
+$("nightMode").onchange = e => save("nightMode", e.target.value);
+$("nightMono").onchange = e => save("nightMono", e.target.checked ? 1 : 0);
+$("nightTorch").onchange = e => save("nightTorch", e.target.checked ? 1 : 0);
+$("saveLoc").onclick = async () => {
+  const lat = $("lat").value.replace(",", "."), lon = $("lon").value.replace(",", ".");
+  await fetch(`/api/settings?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}`, {method:"POST"}); loadStatus();
+};
 
 showTab(["live","clips","settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "live");
 </script>

@@ -32,6 +32,35 @@ class Settings(ctx: Context) {
         get() = p.getBoolean("fullHd", false)
         set(v) = p.edit().putBoolean("fullHd", v).apply()
 
+    /** Нощен режим: "auto" (по залез и изгрев), "day" (винаги ден), "night" (винаги нощ). */
+    var nightMode: String
+        get() = p.getString("nightMode", "auto")!!.let { if (it in listOf("auto", "day", "night")) it else "auto" }
+        set(v) = p.edit().putString("nightMode", v).apply()
+
+    /** Нощем картината е черно-бяла (по-малко шум и по-малки файлове). */
+    var nightMono: Boolean
+        get() = p.getBoolean("nightMono", true)
+        set(v) = p.edit().putBoolean("nightMono", v).apply()
+
+    /** Нощем свети фенерчето на телефона. */
+    var nightTorch: Boolean
+        get() = p.getBoolean("nightTorch", false)
+        set(v) = p.edit().putBoolean("nightTorch", v).apply()
+
+    /** Място за изгрева и залеза (по подразбиране София). */
+    var latitude: Double
+        get() = p.getFloat("lat", 42.70f).toDouble()
+        set(v) = p.edit().putFloat("lat", v.toFloat()).apply()
+    var longitude: Double
+        get() = p.getFloat("lon", 23.32f).toDouble()
+        set(v) = p.edit().putFloat("lon", v.toFloat()).apply()
+
+    fun isNightNow(): Boolean = when (nightMode) {
+        "day" -> false
+        "night" -> true
+        else -> Sun.isNight(System.currentTimeMillis(), latitude, longitude)
+    }
+
     /** Записът е включен (за пускане след рестарт на телефона и след обновяване). */
     var running: Boolean
         get() = p.getBoolean("running", false)

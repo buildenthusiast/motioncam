@@ -24,7 +24,7 @@ class MotionDetector {
     /**
      * @return true, ако има движение в този кадър (два поредни кадъра над прага).
      */
-    fun process(y: ByteBuffer, rowStride: Int, pixelStride: Int, width: Int, height: Int, sensitivity: Int): Boolean {
+    fun process(y: ByteBuffer, rowStride: Int, pixelStride: Int, width: Int, height: Int, sensitivity: Int, night: Boolean = false): Boolean {
         val grid = IntArray(GW * GH)
         val cw = width / GW
         val ch = height / GH
@@ -66,7 +66,8 @@ class MotionDetector {
         mean /= grid.size
 
         // Колкото по-висока чувствителност, толкова по-малък праг.
-        val pixelThreshold = 34 - sensitivity * 2          // 32 .. 14
+        // Нощем картината шуми повече, затова прагът е по-висок.
+        val pixelThreshold = 34 - sensitivity * 2 + if (night) 8 else 0   // 32 .. 14 (нощем 40 .. 22)
         var changed = 0
         for (i in grid.indices) {
             if (abs(grid[i] - p[i] - mean) > pixelThreshold) changed++
@@ -77,7 +78,7 @@ class MotionDetector {
         // Ако се е сменила почти цялата картина, е светнала/угаснала лампа, не движение.
         val moving = level >= areaThreshold && level < 0.85f
         hits = if (moving) hits + 1 else 0
-        return hits >= 2
+        return hits >= if (night) 3 else 2
     }
 
     companion object {
