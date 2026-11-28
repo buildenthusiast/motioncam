@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotionCam</title>
+<style>
+  :root { --bg:#0e0f12; --card:#181a20; --line:#2a2d36; --text:#e5e7eb; --dim:#9ca3af; --red:#ef4444; --blue:#60a5fa; --green:#22c55e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 "Segoe UI", system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .pill { padding:3px 10px; border-radius:99px; background:var(--card); border:1px solid var(--line); font-size:13px; white-space:nowrap; }
+  .pill.rec { background:var(--red); border-color:var(--red); color:#fff; font-weight:600; }
+  .pill.off { background:#3f3f46; color:#fca5a5; }
+  nav { margin-left:auto; display:flex; gap:6px; }
+  nav button, .btn { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer; font:inherit; }
+  nav button.on { background:var(--blue); color:#0b1220; border-color:var(--blue); font-weight:600; }
+  .btn:hover, nav button:hover { border-color:var(--blue); }
+  .btn.danger { color:#fca5a5; }
+  main { padding:16px; }
+  .hidden { display:none !important; }
+  #live { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #liveBox { position:relative; width:100%; height:calc(100vh - 150px); min-height:240px; background:#000; border-radius:10px; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  #liveImg { position:absolute; left:50%; top:50%; transform-origin:center; }
+  #liveMsg { color:var(--dim); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .meter { width:160px; height:8px; background:var(--card); border-radius:4px; overflow:hidden; border:1px solid var(--line); }
+  .meter div { height:100%; background:var(--green); width:0; transition:width .2s; }
+  .day { margin:18px 0 8px; font-weight:600; display:flex; align-items:center; gap:10px; }
+  .day .count { color:var(--dim); font-weight:400; font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:10px; }
+  .clip { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:pointer; }
+  .clip:hover { border-color:var(--blue); }
+  .thumb { position:relative; aspect-ratio:16/9; background:#000; overflow:hidden; }
+  .thumb img { position:absolute; left:50%; top:50%; width:100%; height:100%; object-fit:cover; transform:translate(-50%,-50%); }
+  .thumb .dur { position:absolute; right:6px; bottom:6px; background:rgba(0,0,0,.7); padding:1px 6px; border-radius:4px; font-size:12px; }
+  .thumb .recdot { position:absolute; left:6px; top:6px; background:var(--red); padding:1px 6px; border-radius:4px; font-size:12px; color:#fff; }
+  .clip .meta { padding:6px 10px; display:flex; justify-content:space-between; font-size:13px; color:var(--dim); }
+  .clip .meta b { color:var(--text); font-weight:600; }
+  #player { position:fixed; inset:0; background:rgba(0,0,0,.92); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; z-index:10; padding:12px; }
+  #player video { max-width:100%; max-height:calc(100vh - 90px); background:#000; border-radius:8px; }
+  #player .title { font-weight:600; }
+  .settings { max-width:520px; display:flex; flex-direction:column; gap:16px; }
+  .settings label { display:flex; flex-direction:column; gap:6px; }
+  .settings select, .settings input[type=range] { font:inherit; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px; }
+  .settings .hint { color:var(--dim); font-size:13px; }
+  .empty { color:var(--dim); padding:40px; text-align:center; }
+  .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .toolbar select { font:inherit; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📷 MotionCam</h1>
+  <span id="state" class="pill">...</span>
+  <span id="info" class="pill" title="Батерия и място на телефона">...</span>
+  <nav>
+    <button data-tab="live" class="on">На живо</button>
+    <button data-tab="clips">Записи</button>
+    <button data-tab="settings">Настройки</button>
+  </nav>
+</header>
+
+<main>
+  <section id="live">
+    <div id="liveBox"><img id="liveImg" alt=""><span id="liveMsg">Свързване...</span></div>
+    <div class="row">
+      <span>Движение:</span><div class="meter"><div id="meter"></div></div>
+      <a class="btn" href="/snapshot.jpg" download="snimka.jpg">Снимка</a>
+      <button class="btn" id="fullBtn">Цял екран</button>
+    </div>
+  </section>
+
+  <section id="clips" class="hidden">
+    <div class="toolbar">
+      <select id="dayFilter"><option value="">Всички дни</option></select>
+      <button class="btn" id="reloadBtn">Обнови</button>
+      <span id="clipSummary" style="color:var(--dim)"></span>
+    </div>
+    <div id="clipList"></div>
+  </section>
+
+  <section id="settings" class="hidden">
+    <div class="settings">
+      <label>Чувствителност: <b id="sensVal"></b>
+        <input type="range" id="sens" min="1" max="10" step="1">
+        <span class="hint">По-високо число = записва и при малко движение. Следи лентата „Движение“ на живо, за да нагласиш.</span>
+      </label>
+      <label>Завъртане на картината
+        <select id="rot"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select>
+        <span class="hint">Важи за новите записи.</span>
+      </label>
+      <label>Пази записите
+        <select id="keep"><option>1</option><option>2</option><option>3</option><option>5</option><option>7</option><option>10</option><option>14</option><option>30</option></select>
+        <span class="hint">дни. По-старите се трият сами. Ако мястото падне под 1 GB, се трият и най-старите.</span>
+      </label>
+      <label>Записва още след движението
+        <select id="tail"><option>5</option><option>10</option><option>20</option><option>30</option><option>60</option></select>
+        <span class="hint">секунди. Всеки запис започва 3 секунди преди движението.</span>
+      </label>
+      <label style="flex-direction:row; align-items:center; gap:10px;">
+        <input type="checkbox" id="fullHd"> Full HD (1920x1080, двойно повече място)
+      </label>
+      <div class="hint" id="about"></div>
+    </div>
+  </section>
+</main>
+
+<div id="player" class="hidden">
+  <div class="title" id="pTitle"></div>
+  <video id="pVideo" controls autoplay playsinline></video>
+  <div class="row">
+    <button class="btn" id="pPrev">◀ По-нов</button>
+    <button class="btn" id="pNext">По-стар ▶</button>
+    <a class="btn" id="pDown" href="#">Свали</a>
+    <button class="btn danger" id="pDel">Изтрий</button>
+    <button class="btn" id="pClose">Затвори (Esc)</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let status = null, clips = [], playing = -1, rotation = 0, lastRec = null, online = true;
+const DAYS = ["неделя","понеделник","вторник","сряда","четвъртък","петък","събота"];
+
+function fmtBytes(b) { if (b > 1e9) return (b/1e9).toFixed(1) + " GB"; if (b > 1e6) return (b/1e6).toFixed(0) + " MB"; return (b/1e3).toFixed(0) + " KB"; }
+function fmtDur(ms) { if (!ms) return ""; const s = Math.round(ms/1000); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
+function pad(n) { return String(n).padStart(2,"0"); }
+function fmtTime(t) { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+function dayKey(t) { const d = new Date(t); return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+function dayName(key) {
+  const today = dayKey(Date.now()), yest = dayKey(Date.now() - 864e5);
+  const [y,m,d] = key.split("-").map(Number); const dt = new Date(y, m-1, d);
+  const base = d + "." + pad(m) + " (" + DAYS[dt.getDay()] + ")";
+  return key === today ? "Днес, " + base : key === yest ? "Вчера, " + base : base;
+}
+
+// ---------- Табове ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  ["live","clips","settings"].forEach(s => $(s).classList.toggle("hidden", s !== t));
+  if (t === "live") startLive(); else stopLive();
+  if (t === "clips") loadClips();
+  location.hash = t;
+}
+
+// ---------- На живо ----------
+const img = $("liveImg");
+let liveOn = false;
+function startLive() {
+  if (liveOn) return; liveOn = true;
+  img.src = "/stream.mjpg?t=" + Date.now();
+}
+function stopLive() { liveOn = false; img.removeAttribute("src"); }
+img.onload = () => { $("liveMsg").classList.add("hidden"); fitLive(); };
+img.onerror = () => {
+  $("liveMsg").textContent = "Няма връзка с телефона. Опитвам пак..."; $("liveMsg").classList.remove("hidden");
+  if (liveOn) { liveOn = false; setTimeout(() => { if (!$("live").classList.contains("hidden")) startLive(); }, 3000); }
+};
+function fitLive() {
+  const box = $("liveBox"), W = box.clientWidth, H = box.clientHeight;
+  const iw = img.naturalWidth || 16, ih = img.naturalHeight || 9;
+  const side = rotation % 180 !== 0;
+  const rw = side ? ih : iw, rh = side ? iw : ih;
+  const k = Math.min(W / rw, H / rh);
+  img.style.width = (iw * k) + "px"; img.style.height = (ih * k) + "px";
+  img.style.transform = `translate(-50%,-50%) rotate(${rotation}deg)`;
+}
+window.addEventListener("resize", fitLive);
+$("fullBtn").onclick = () => $("liveBox").requestFullscreen && $("liveBox").requestFullscreen();
+document.addEventListener("fullscreenchange", () => setTimeout(fitLive, 100));
+
+// ---------- Състояние ----------
+async function loadStatus() {
+  try {
+    const r = await fetch("/api/status", {cache:"no-store"});
+    status = await r.json(); online = true;
+    const st = $("state");
+    if (!status.camera) { st.textContent = "Камерата се включва"; st.className = "pill off"; }
+    else if (status.recording) { st.textContent = "● ЗАПИСВА"; st.className = "pill rec"; }
+    else { st.textContent = status.motion ? "Движение" : "Наблюдава"; st.className = "pill"; }
+    $("info").textContent = `🔋 ${status.battery}%${status.charging ? " ⚡" : ""} · ${status.temperature}°C · свободно ${fmtBytes(status.freeBytes)}`;
+    $("meter").style.width = Math.min(100, status.motionLevel * 1000) + "%";
+    if (rotation !== status.rotation) { rotation = status.rotation; fitLive(); }
+    if (!document.activeElement || !document.activeElement.closest(".settings")) fillSettings();
+    if (status.recording !== lastRec) { lastRec = status.recording; if (!$("clips").classList.contains("hidden")) loadClips(); }
+  } catch (e) {
+    online = false; $("state").textContent = "Няма връзка"; $("state").className = "pill off";
+  }
+}
+setInterval(loadStatus, 1500); loadStatus();
+
+// ---------- Записи ----------
+async function loadClips() {
+  try { clips = await (await fetch("/api/clips", {cache:"no-store"})).json(); } catch (e) { return; }
+  const sel = $("dayFilter"), cur = sel.value;
+  const days = [...new Set(clips.map(c => dayKey(c.start)))];
+  sel.innerHTML = '<option value="">Всички дни</option>' + days.map(d => `<option value="${d}">${dayName(d)} (${clips.filter(c => dayKey(c.start) === d).length})</option>`).join("");
+  if (days.includes(cur)) sel.value = cur;
+  renderClips();
+}
+$("dayFilter").onchange = renderClips;
+$("reloadBtn").onclick = loadClips;
+function visibleClips() { const f = $("dayFilter").value; return f ? clips.filter(c => dayKey(c.start) === f) : clips; }
+function renderClips() {
+  const list = visibleClips(), box = $("clipList");
+  $("clipSummary").textContent = `${list.length} записа, ${fmtBytes(list.reduce((a,c) => a + c.size, 0))}`;
+  if (!list.length) { box.innerHTML = '<div class="empty">Още няма записи. Те се появяват тук, когато телефонът засече движение.</div>'; return; }
+  let html = "", day = null;
+  list.forEach((c, i) => {
+    const k = dayKey(c.start);
+    if (k !== day) {
+      if (day !== null) html += "</div>";
+      day = k;
+      html += `<div class="day">${dayName(k)} <span class="count">${list.filter(x => dayKey(x.start) === k).length} записа</span></div><div class="grid">`;
+    }
+    const rot = rotation ? `transform:translate(-50%,-50%) rotate(${rotation}deg)${rotation % 180 ? " scale(1.78)" : ""}` : "";
+    html += `<div class="clip" data-i="${i}">
+      <div class="thumb">${c.thumb ? `<img loading="lazy" src="/clips/${c.thumb}" style="${rot}">` : ""}
+        ${c.recording ? '<span class="recdot">● записва</span>' : `<span class="dur">${fmtDur(c.duration)}</span>`}</div>
+      <div class="meta"><b>${fmtTime(c.start)}</b><span>${fmtBytes(c.size)}</span></div></div>`;
+  });
+  html += "</div>";
+  box.innerHTML = html;
+  box.querySelectorAll(".clip").forEach(el => el.onclick = () => openClip(+el.dataset.i));
+}
+
+// ---------- Плейър ----------
+function openClip(i) {
+  const list = visibleClips(); if (i < 0 || i >= list.length) return;
+  playing = i; const c = list[i];
+  $("player").classList.remove("hidden");
+  $("pTitle").textContent = dayName(dayKey(c.start)) + ", " + fmtTime(c.start) + (c.duration ? " · " + fmtDur(c.duration) : "");
+  $("pVideo").src = "/clips/" + c.name;
+  $("pDown").href = "/clips/" + c.name + "?download=1";
+  $("pDown").setAttribute("download", c.name);
+}
+function closePlayer() { $("pVideo").pause(); $("pVideo").removeAttribute("src"); $("pVideo").load(); $("player").classList.add("hidden"); playing = -1; }
+$("pClose").onclick = closePlayer;
+$("pPrev").onclick = () => openClip(playing - 1);
+$("pNext").onclick = () => openClip(playing + 1);
+$("pDel").onclick = async () => {
+  const c = visibleClips()[playing]; if (!c) return;
+  if (!confirm("Да изтрия ли този запис?")) return;
+  closePlayer();
+  await fetch("/api/delete?name=" + encodeURIComponent(c.name), {method:"POST"});
+  loadClips();
+};
+document.addEventListener("keydown", e => {
+  if ($("player").classList.contains("hidden")) return;
+  if (e.key === "Escape") closePlayer();
+  if (e.key === "ArrowUp" || e.key === "PageUp") openClip(playing - 1);
+  if (e.key === "ArrowDown" || e.key === "PageDown") openClip(playing + 1);
+});
+$("pVideo").onended = () => { if (playing + 1 < visibleClips().length) openClip(playing + 1); };
+
+// ---------- Настройки ----------
+function fillSettings() {
+  if (!status) return;
+  $("sens").value = status.sensitivity; $("sensVal").textContent = status.sensitivity;
+  $("rot").value = status.rotation; $("keep").value = status.keepDays; $("tail").value = status.tailSeconds;
+  $("fullHd").checked = status.fullHd;
+  $("about").textContent = `${status.name} · MotionCam ${status.version} · видео ${status.video || "-"} · ${status.clips} записа (${fmtBytes(status.usedBytes)})`;
+}
+async function save(k, v) { await fetch(`/api/settings?${k}=${encodeURIComponent(v)}`, {method:"POST"}); loadStatus(); }
+$("sens").oninput = e => $("sensVal").textContent = e.target.value;
+$("sens").onchange = e => save("sensitivity", e.target.value);
+$("rot").onchange = e => save("rotation", e.target.value);
+$("keep").onchange = e => save("keepDays", e.target.value);
+$("tail").onchange = e => save("tailSeconds", e.target.value);
+$("fullHd").onchange = e => save("fullHd", e.target.checked ? 1 : 0);
+
+showTab(["live","clips","settings"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "live");
+</script>
+</body>
+</html>
