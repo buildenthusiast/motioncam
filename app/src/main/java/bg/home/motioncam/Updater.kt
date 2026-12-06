@@ -17,6 +17,8 @@ object Updater {
     data class Release(val versionCode: Int, val versionName: String, val apkUrl: String, val notes: String)
 
     fun latest(): Release? {
+        // Play версията се обновява само през Google Play.
+        if (!BuildConfig.SELF_UPDATE) return null
         val c = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
         c.setRequestProperty("Accept", "application/vnd.github+json")
         c.connectTimeout = 15000
