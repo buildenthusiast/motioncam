@@ -30,21 +30,23 @@ jobs:
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      - name: Build APK
+      - name: Build APK and AAB
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease -PbuildNumber=${{ github.run_number }} --no-daemon
+          ./gradlew assembleGithubRelease bundlePlayRelease -PbuildNumber=${{ github.run_number }} --no-daemon
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/MotionCam-1.0.${{ github.run_number }}.apk
+          cp app/build/outputs/apk/github/release/app-github-release.apk out/MotionCam-1.0.${{ github.run_number }}.apk
+          # AAB за ръчно качване в Google Play Console (Play версията, без самообновяване).
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab out/BEWatch-play-1.0.${{ github.run_number }}.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: out/*.apk
+          path: out/*
 
   windows:
     runs-on: windows-latest
@@ -81,10 +83,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: MotionCam 1.0.${{ github.run_number }}
+          name: BE Watch 1.0.${{ github.run_number }}
           body: ${{ github.event.head_commit.message }}
           files: |
             out/*.apk
+            out/*.aab
             out/MotionCamViewer.exe
 
       - name: No signing key

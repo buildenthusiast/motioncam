@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MotionCam</title>
+<title>BE Watch</title>
 <style>
-  :root { --bg:#0e0f12; --card:#181a20; --line:#2a2d36; --text:#e5e7eb; --dim:#9ca3af; --red:#ef4444; --blue:#60a5fa; --green:#22c55e; }
+  :root { --bg:#0e0f12; --card:#181a20; --line:#2a2d36; --text:#e5e7eb; --dim:#9ca3af; --red:#ef4444; --blue:#4c9eff; --green:#22c55e; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 "Segoe UI", system-ui, sans-serif; }
   header { display:flex; align-items:center; gap:14px; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
@@ -52,7 +52,7 @@
 </head>
 <body>
 <header>
-  <h1>📷 MotionCam</h1>
+  <h1><span style="color:#f5b323">BE</span> <span style="color:#4c9eff">Watch</span></h1>
   <span id="state" class="pill">...</span>
   <span id="info" class="pill" title="Батерия и място на телефона">...</span>
   <nav>
@@ -282,7 +282,7 @@ function fillSettings() {
   $("nightMode").value = status.nightMode; $("nightMono").checked = status.nightMono; $("nightTorch").checked = status.nightTorch;
   $("lat").value = status.latitude.toFixed(2); $("lon").value = status.longitude.toFixed(2);
   $("sunInfo").textContent = status.sunrise ? `Днес: изгрев ${fmtTime(status.sunrise).slice(0,5)}, залез ${fmtTime(status.sunset).slice(0,5)}. Нощният режим е от 15 мин след залез до 15 мин преди изгрев.` + (status.night ? " Сега е нощен." : " Сега е дневен.") : "";
-  $("about").textContent = `${status.name} · MotionCam ${status.version} · видео ${status.video || "-"} · ${status.clips} записа (${fmtBytes(status.usedBytes)})`;
+  $("about").textContent = `${status.name} · BE Watch ${status.version} · видео ${status.video || "-"} · ${status.clips} записа (${fmtBytes(status.usedBytes)})`;
 }
 async function save(k, v) { await fetch(`/api/settings?${k}=${encodeURIComponent(v)}`, {method:"POST"}); loadStatus(); }
 $("sens").oninput = e => $("sensVal").textContent = e.target.value;

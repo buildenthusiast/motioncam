@@ -9,12 +9,12 @@ val keystore: String? = System.getenv("KEYSTORE_FILE")
 
 android {
     namespace = "bg.home.motioncam"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "bg.home.motioncam"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
     }
@@ -27,6 +27,20 @@ android {
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
             }
+        }
+    }
+
+    // Две версии от един код: github (APK със самообновяване от GitHub Releases, за теб и приятели)
+    // и play (AAB за Google Play: без самообновяване и без REQUEST_INSTALL_PACKAGES, които Play забранява).
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
     }
 

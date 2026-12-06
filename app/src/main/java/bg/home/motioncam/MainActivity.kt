@@ -70,6 +70,9 @@ class MainActivity : Activity() {
     }
 
     private fun handleIntent(i: Intent?) {
+        if (i?.getBooleanExtra(EXTRA_AUTOSTART, false) == true) {
+            getSystemService(android.app.NotificationManager::class.java).cancel(BootReceiver.BOOT_NOTIF_ID)
+        }
         if (i?.getBooleanExtra(EXTRA_AUTOSTART, false) == true && hasCamera()) {
             CameraService.start(this)
             // След рестарт: пуска записа и се скрива.
@@ -137,7 +140,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(24))
         }
-        col.addView(label("MotionCam ${BuildConfig.VERSION_NAME}", 22f, bold = true))
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(label("BE ", 22f, bold = true, color = BRAND))
+            addView(label("WATCH", 22f, bold = true, color = ACCENT))
+            addView(label("  ${BuildConfig.VERSION_NAME}", 13f, color = Color.rgb(156, 163, 175)))
+        })
 
         preview = ImageView(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -148,7 +156,7 @@ class MainActivity : Activity() {
 
         statusView = label("", 15f)
         col.addView(statusView)
-        addressView = label("", 17f, bold = true, color = Color.rgb(96, 165, 250))
+        addressView = label("", 17f, bold = true, color = ACCENT)
         col.addView(addressView)
 
         startButton = button("Включи") {
@@ -225,16 +233,24 @@ class MainActivity : Activity() {
 
         col.addView(button("Тъмен екран (докосни, за да светне)") { dim(true) })
         col.addView(button("Изключи пестенето на батерия за приложението") { askBattery() })
-        col.addView(button("Провери за нова версия") { checkUpdate(manual = true) })
+        if (BuildConfig.SELF_UPDATE) col.addView(button("Провери за нова версия") { checkUpdate(manual = true) })
 
         col.addView(label(
-            "Съвети: дръж телефона на зарядно и на Wi-Fi. В MIUI: Настройки → Приложения → MotionCam → " +
+            "Съвети: дръж телефона на зарядно и на Wi-Fi. В MIUI: Настройки → Приложения → BE Watch → " +
                 "Пестене на батерия → „Без ограничения“ и включи „Автостарт“.",
             13f, color = Color.rgb(156, 163, 175),
         ))
 
         root = FrameLayout(this)
         root.addView(ScrollView(this).apply { addView(col) })
+        // От Android 15 съдържанието минава под системните ленти, затова се добавя отстъп за тях.
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            }
+            insets
+        }
         setContentView(root)
     }
 
@@ -344,7 +360,7 @@ class MainActivity : Activity() {
                 }
                 AlertDialog.Builder(this)
                     .setTitle("Нова версия ${r.versionName}")
-                    .setMessage(r.notes.ifBlank { "Има нова версия на MotionCam." })
+                    .setMessage(r.notes.ifBlank { "Има нова версия на BE Watch." })
                     .setPositiveButton("Изтегли и инсталирай") { _, _ -> downloadAndInstall(r) }
                     .setNegativeButton("По-късно", null)
                     .show()
@@ -379,5 +395,9 @@ class MainActivity : Activity() {
     companion object {
         const val EXTRA_AUTOSTART = "autostart"
         const val EXTRA_UPDATE = "update"
+
+        // BE стил: електрик синьо за BE Watch, злато само за знака BE.
+        val ACCENT = Color.rgb(76, 158, 255)
+        val BRAND = Color.rgb(245, 179, 35)
     }
 }
