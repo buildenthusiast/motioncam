@@ -46,7 +46,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: смалява и оптимизира кода (Google Play го изисква при DEX над 10 MB).
+            // mapping.txt влиза в AAB-то, така че Play Console показва четими сривове.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Без ключа от GitHub секретите се подписва с debug ключ (само за локални проби).
             signingConfig = if (keystore != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }

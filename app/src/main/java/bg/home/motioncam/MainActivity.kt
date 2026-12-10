@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
@@ -45,6 +46,8 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private var dimView: View? = null
     private var lastSeq = -1L
+    // Един bitmap за прегледа, в който се декодира всеки нов кадър (без нов bitmap на всеки 300 ms).
+    private var previewBitmap: Bitmap? = null
     private var watching = false
 
     private val tick = object : Runnable {
@@ -341,10 +344,26 @@ class MainActivity : Activity() {
             val jpeg = LiveFrame.jpeg
             if (jpeg != null) {
                 lastSeq = LiveFrame.seq
-                preview.setImageBitmap(BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size))
+                decodePreview(jpeg)?.let { preview.setImageBitmap(it) }
                 preview.rotation = settings.rotation.toFloat()
             }
         }
+    }
+
+    /** Декодира кадъра в същия bitmap, ако размерът не се е сменил; иначе прави нов. */
+    private fun decodePreview(jpeg: ByteArray): Bitmap? {
+        val reuse = previewBitmap
+        if (reuse != null) {
+            try {
+                val opts = BitmapFactory.Options().apply { inMutable = true; inBitmap = reuse }
+                BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)?.let { return it }
+            } catch (_: IllegalArgumentException) {
+                // Размерът е различен (сменена камера/резолюция): падаме към нов bitmap.
+            }
+        }
+        val fresh = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inMutable = true })
+        previewBitmap = fresh
+        return fresh
     }
 
     // ---------- Обновяване ----------
