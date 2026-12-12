@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_KEY: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -70,6 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_KEY: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     # Издание се прави само от main и само с постоянния ключ, иначе обновяването на телефона няма да мине.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     steps:
@@ -89,6 +91,18 @@ jobs:
             out/*.apk
             out/*.aab
             out/MotionCamViewer.exe
+
+      # Качване в Google Play (Internal testing). Нужен е секретът PLAY_SERVICE_ACCOUNT_JSON.
+      # Към Production пускаш ръчно от Play Console, след като пробваш.
+      - name: Google Play (Internal testing)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_KEY == 'true' && env.HAS_PLAY == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: bg.home.motioncam
+          releaseFiles: out/*.aab
+          track: internal
+          status: completed
 
       - name: No signing key
         if: env.HAS_KEY != 'true'
